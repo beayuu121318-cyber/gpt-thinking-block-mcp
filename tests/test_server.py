@@ -34,6 +34,8 @@ class ProtocolTests(unittest.TestCase):
         effort = tool["inputSchema"]["properties"]["effort"]["description"]
         self.assertIn("80-220", effort)
         self.assertIn("padding is forbidden", effort)
+        self.assertEqual(tool["securitySchemes"], [{"type": "noauth"}])
+        self.assertEqual(tool["_meta"]["securitySchemes"], [{"type": "noauth"}])
 
     def test_chinese_prompt_is_honest_and_concise(self):
         thinking_description = server.THINKING_DESCRIPTIONS["zh-CN"]

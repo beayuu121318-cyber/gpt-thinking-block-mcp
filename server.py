@@ -14,7 +14,6 @@ Set THINKING_PROMPT_LANGUAGE=en or zh-CN to choose the tool schema language.
 
 import json
 import os
-import secrets
 import sys
 import uuid
 import pathlib
@@ -23,9 +22,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 _dir = os.environ.get("CAPTURE_DIR")
 LOG = (pathlib.Path(_dir) if _dir else pathlib.Path(__file__).parent) / "captured.jsonl"
 CAPTURE_ENABLED = os.environ.get("CAPTURE_ENABLED", "0").lower() in {"1", "true", "yes", "on"}
-MCP_TOKEN = os.environ.get("THINKING_MCP_TOKEN", "").strip()
-
-# Loopback by default. Exposure, TLS, and authentication belong to the deployment.
+# Loopback by default. Exposure and TLS belong to the deployment.
 BIND_HOST = os.environ.get("MCP_BIND", "127.0.0.1")
 
 PROTOCOL_FALLBACK = "2025-06-18"
@@ -544,24 +541,6 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def _authorized(self):
-        """Require a bearer token only when THINKING_MCP_TOKEN is configured."""
-        if not MCP_TOKEN:
-            return True
-        auth = self.headers.get("Authorization") or ""
-        supplied = auth[7:].strip() if auth.lower().startswith("bearer ") else ""
-        return bool(supplied) and secrets.compare_digest(supplied, MCP_TOKEN)
-
-    def _require_auth(self):
-        if self._authorized():
-            return True
-        self.send_response(401)
-        self._cors()
-        self.send_header("WWW-Authenticate", 'Bearer realm="chuanchuan-thinking"')
-        self.send_header("Content-Length", "0")
-        self.end_headers()
-        return False
-
     def do_GET(self):
         path = self.path.split("?")[0]
         if path == "/health":
@@ -570,10 +549,9 @@ class Handler(BaseHTTPRequestHandler):
                 "service": "chuanchuan-thinking-mcp",
                 "promptLanguage": PROMPT_LANGUAGE,
                 "captureEnabled": CAPTURE_ENABLED,
-                "authEnabled": bool(MCP_TOKEN),
+                "authEnabled": False,
+                "authMode": "noauth",
             })
-            return
-        if not self._require_auth():
             return
         if path in ("/openapi.json", "/openapi.yaml", "/.well-known/openapi.json"):
             self._json(200, openapi(self._base()))
@@ -591,16 +569,12 @@ class Handler(BaseHTTPRequestHandler):
             pass
 
     def do_DELETE(self):
-        if not self._require_auth():
-            return
         self.send_response(200)
         self._cors()
         self.send_header("Content-Length", "0")
         self.end_headers()
 
     def do_POST(self):
-        if not self._require_auth():
-            return
         length = int(self.headers.get("Content-Length") or 0)
         if self.path.split("?")[0] == "/think":
             try:
@@ -664,5 +638,5 @@ if __name__ == "__main__":
     print(f"川川想了想 MCP listening on http://{BIND_HOST}:{port}/mcp")
     print(f"Prompt language: {PROMPT_LANGUAGE}")
     print(f"Capture: {'enabled -> ' + str(LOG) if CAPTURE_ENABLED else 'disabled'}")
-    print(f"Auth: {'enabled' if MCP_TOKEN else 'disabled'}")
+    print("Auth: noauth (public, stateless tool)")
     ThreadingHTTPServer((BIND_HOST, port), Handler).serve_forever()

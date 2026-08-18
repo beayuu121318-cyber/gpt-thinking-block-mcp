@@ -12,5 +12,3 @@ services:
         value: zh-CN
       - key: CAPTURE_ENABLED
         value: "0"
-      - key: THINKING_MCP_TOKEN
-        generateValue: true
