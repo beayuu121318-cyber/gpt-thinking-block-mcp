@@ -1,5 +1,7 @@
 # GPT Thinking Block MCP
 
+> 本 Fork 的定制卡片名为 **「川川想了想」**：使用珍珠白与很淡的灰紫色，默认展示简短的「心迹 / 推演」，并明确将内容定义为面向用户的公开反思，而非平台内部原始思维链。部署时默认关闭 capture，并通过 `THINKING_MCP_TOKEN` 启用 Bearer Token 鉴权。
+
 **看见 GPT 如何思考，也看见它如何在意、犹豫并回应你。**
 
 [English](./README.md)

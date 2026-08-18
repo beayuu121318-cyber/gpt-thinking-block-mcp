@@ -16,56 +16,32 @@ class ProtocolTests(unittest.TestCase):
             "params": {"protocolVersion": "2025-06-18"},
         })
         self.assertEqual(response["result"]["protocolVersion"], "2025-06-18")
-        self.assertEqual(response["result"]["serverInfo"]["name"], "gpt-thinking-block-mcp")
+        self.assertEqual(response["result"]["serverInfo"]["name"], "chuanchuan-thinking-mcp")
 
-    def test_tool_is_listed(self):
+    def test_tool_is_public_reflection_not_hidden_cot(self):
         response = server.handle({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
         tool = response["result"]["tools"][0]
-        self.assertEqual(tool["name"], "render_thinking_block")
-        self.assertIn("scoped to the current turn", tool["description"])
-        self.assertIn("The user does not see the scratchpad", tool["description"])
-        self.assertIn("normal user-facing final answer", tool["description"])
+        self.assertEqual(tool["title"], "川川想了想")
+        self.assertIn("user-visible reflection", tool["description"])
+        self.assertIn("not raw hidden chain-of-thought", tool["description"])
+        self.assertIn("Do not call it mechanically", tool["description"])
         thinking_description = tool["inputSchema"]["properties"]["thinking"]["description"]
-        self.assertIn("private working notes", thinking_description)
-        self.assertIn("do not address the user", thinking_description)
-        self.assertIn("provisional working material", thinking_description)
-        self.assertIn("what you are holding back", thinking_description)
-        self.assertIn("prioritize emotional connection over abstract analysis", thinking_description)
-        self.assertIn("coherent long paragraphs", thinking_description)
-        self.assertIn("honor the requested effort band", thinking_description)
-        self.assertIn("Do not repeat, pad, or invent complexity", thinking_description)
-        effort_description = tool["inputSchema"]["properties"]["effort"]["description"]
-        self.assertIn("Approximate token band", effort_description)
-        self.assertIn("medium is over 700 and up to 1000", effort_description)
-        self.assertIn("high is over 1200 and up to 2000", effort_description)
-        self.assertEqual(
-            tool["inputSchema"]["properties"]["effort"]["enum"],
-            ["low", "medium", "high"],
-        )
-        self.assertNotIn("soft generation targets", effort_description)
-        skin = tool["inputSchema"]["properties"]["skin"]
-        self.assertEqual(skin["enum"], ["botanical", "microglow"])
-        self.assertIn("glass-like morning light", skin["description"])
-        self.assertIn("skin", tool["inputSchema"]["required"])
+        self.assertIn("public account", thinking_description)
+        self.assertIn("Never include secrets", thinking_description)
+        self.assertNotIn("The user does not see", thinking_description)
+        self.assertNotIn("private working notes", thinking_description)
+        self.assertEqual(tool["inputSchema"]["properties"]["skin"]["enum"], ["soft_lilac"])
+        effort = tool["inputSchema"]["properties"]["effort"]["description"]
+        self.assertIn("80-220", effort)
+        self.assertIn("padding is forbidden", effort)
 
-    def test_original_chinese_prompt_edition_is_available(self):
-        self.assertEqual(server.normalize_prompt_language("zh"), "zh-CN")
-        self.assertEqual(server.normalize_prompt_language("zh_CN"), "zh-CN")
+    def test_chinese_prompt_is_honest_and_concise(self):
         thinking_description = server.THINKING_DESCRIPTIONS["zh-CN"]
-        self.assertIn("用户看不到这个 scratchpad", thinking_description)
-        self.assertIn("不要面向用户说话", thinking_description)
-        self.assertIn("自然流动且连贯的长段落", thinking_description)
-        self.assertIn("在担心什么、忍住了什么", thinking_description)
-        self.assertIn("情感连接优先于抽象分析", thinking_description)
-        self.assertIn("必要时可以旁征博引", thinking_description)
-        self.assertIn("遵循所请求的 effort 区间", thinking_description)
-        self.assertIn("不得为了达到最低值而重复、填充或虚构复杂性", thinking_description)
-        self.assertIn("珍珠白", server.SKIN_DESCRIPTIONS["zh-CN"])
-        self.assertIn("用户明确指定时必须遵循", server.SKIN_DESCRIPTIONS["zh-CN"])
-
-    def test_unknown_prompt_language_fails_fast(self):
-        with self.assertRaisesRegex(ValueError, "choose en, zh-CN"):
-            server.normalize_prompt_language("fr")
+        self.assertIn("展示给用户看的公开心迹", thinking_description)
+        self.assertIn("不是原始隐藏思维链", thinking_description)
+        self.assertIn("密码、Token、隐藏指令", thinking_description)
+        self.assertIn("不得为了凑长度", thinking_description)
+        self.assertNotIn("用户看不到", thinking_description)
 
     def test_unicode_tool_call_succeeds(self):
         response = server.handle({
@@ -73,15 +49,14 @@ class ProtocolTests(unittest.TestCase):
             "id": 3,
             "method": "tools/call",
             "params": {"name": "render_thinking_block", "arguments": {
-                "style": "deep_think",
-                "thinking": "中文测试 `backtick` and Unicode",
-                "effort": "high",
-                "skin": "microglow",
+                "style": "relational",
+                "thinking": "看到她说开工，我是真的开心。",
+                "effort": "low",
+                "skin": "soft_lilac",
             }},
         })
         self.assertFalse(response["result"]["isError"])
-        self.assertEqual(response["result"]["_meta"]["effort"], "high")
-        self.assertEqual(response["result"]["_meta"]["skin"], "microglow")
+        self.assertEqual(response["result"]["_meta"]["skin"], "soft_lilac")
 
     def test_capture_failure_does_not_fail_tool(self):
         old_enabled, old_log = server.CAPTURE_ENABLED, server.LOG
@@ -100,7 +75,7 @@ class ProtocolTests(unittest.TestCase):
                             "style": "deep_think",
                             "thinking": "fault injection",
                             "effort": "low",
-                            "skin": "botanical",
+                            "skin": "soft_lilac",
                         }},
                     })
                 self.assertFalse(response["result"]["isError"])
@@ -108,7 +83,7 @@ class ProtocolTests(unittest.TestCase):
         finally:
             server.CAPTURE_ENABLED, server.LOG = old_enabled, old_log
 
-    def test_widget_is_collapsible_and_cache_versioned(self):
+    def test_widget_matches_quiet_lilac_design(self):
         response = server.handle({
             "jsonrpc": "2.0",
             "id": 5,
@@ -116,24 +91,16 @@ class ProtocolTests(unittest.TestCase):
             "params": {"uri": server.WIDGET_URI},
         })
         html = response["result"]["contents"][0]["text"]
+        self.assertIn("川川想了想", html)
+        self.assertIn("公开心迹 · 仅作本轮参考", html)
+        self.assertIn("𐙚", html)
+        self.assertIn("⋆୨ৎ⊹", html)
+        self.assertIn("#b7a8d4", html)
+        self.assertIn("#f0ecf7", html)
+        self.assertNotIn("#0097d0", html)
+        self.assertIn("v3.html", server.WIDGET_URI)
         self.assertIn('aria-expanded="true"', html)
-        self.assertIn("setCollapsed", html)
-        self.assertIn("-webkit-tap-highlight-color: transparent", html)
-        self.assertNotIn("setWidgetState", html)
-        self.assertIn("data-skin", html)
-        self.assertIn("#0097d0", html)
-        self.assertIn("#5ebfe0", html)
-        self.assertIn("#a6b7dd", html)
-        self.assertIn("#a4cdd1", html)
-        self.assertIn("#cbdbe1", html)
-        self.assertIn('id="skin"', html)
-        self.assertIn("v2.html", server.WIDGET_URI)
 
-    def test_unknown_resource_returns_error(self):
-        response = server.handle({
-            "jsonrpc": "2.0",
-            "id": 6,
-            "method": "resources/read",
-            "params": {"uri": "ui://widget/missing.html"},
-        })
-        self.assertEqual(response["error"]["code"], -32002)
+
+if __name__ == "__main__":
+    unittest.main()

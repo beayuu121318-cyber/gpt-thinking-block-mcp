@@ -14,6 +14,7 @@ Set THINKING_PROMPT_LANGUAGE=en or zh-CN to choose the tool schema language.
 
 import json
 import os
+import secrets
 import sys
 import uuid
 import pathlib
@@ -22,12 +23,13 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 _dir = os.environ.get("CAPTURE_DIR")
 LOG = (pathlib.Path(_dir) if _dir else pathlib.Path(__file__).parent) / "captured.jsonl"
 CAPTURE_ENABLED = os.environ.get("CAPTURE_ENABLED", "0").lower() in {"1", "true", "yes", "on"}
+MCP_TOKEN = os.environ.get("THINKING_MCP_TOKEN", "").strip()
 
 # Loopback by default. Exposure, TLS, and authentication belong to the deployment.
 BIND_HOST = os.environ.get("MCP_BIND", "127.0.0.1")
 
 PROTOCOL_FALLBACK = "2025-06-18"
-WIDGET_URI = "ui://widget/gpt-thinking-block-v2.html"
+WIDGET_URI = "ui://widget/chuanchuan-thought-v3.html"
 WIDGET_MIME = "text/html;profile=mcp-app"
 
 
@@ -58,135 +60,45 @@ WIDGET_HTML = r"""<!doctype html>
     :root {
       color-scheme: light dark;
       font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      --aqua: #96b9b9;
-      --sage: #b3beaf;
-      --apricot: #e4a273;
-      --almond: #c3a77f;
-      --cloud: #dddfdb;
-      --ink: #263c3d;
-      --muted: #5b7070;
-      --line: rgba(79, 119, 120, .48);
-      --line-soft: rgba(79, 119, 120, .22);
-      --paper: rgba(253, 253, 251, .99);
-      --wash: rgba(221, 223, 219, .66);
-      --shadow: rgba(56, 81, 81, .13);
-      --band-1: var(--aqua);
-      --band-2: var(--sage);
-      --band-3: var(--almond);
-      --band-4: var(--apricot);
-      --band-5: var(--cloud);
-      --mark-line: #567d7e;
-      --mark-second: var(--apricot);
-      --style-bg: var(--aqua);
-      --style-fg: #183637;
-      --style-line: #719899;
-      --effort-bg: var(--almond);
-      --effort-fg: #3d3021;
-      --effort-line: #9c7b50;
-      --skin-bg: var(--cloud);
-      --skin-fg: #34494a;
-      --skin-line: #9badaa;
+      --lilac: #b7a8d4;
+      --lilac-soft: #d9d0e9;
+      --lilac-mist: #f0ecf7;
+      --ink: #403a49;
+      --muted: #837a90;
+      --line: rgba(149, 131, 181, .30);
+      --line-soft: rgba(149, 131, 181, .16);
+      --paper: rgba(253, 252, 255, .98);
+      --wash: rgba(240, 236, 247, .72);
+      --shadow: rgba(78, 63, 104, .10);
+      --style-bg: rgba(217, 208, 233, .46);
+      --style-fg: #665777;
+      --style-line: rgba(149, 131, 181, .30);
+      --effort-bg: rgba(245, 242, 250, .78);
+      --effort-fg: #837a90;
+      --effort-line: rgba(149, 131, 181, .18);
     }
     :root[data-style="relational"] {
-      --style-bg: var(--apricot);
-      --style-fg: #4a2918;
-      --style-line: #bd7544;
-    }
-    :root[data-effort="low"] { --effort-bg: var(--sage); --effort-line: #87967f; }
-    :root[data-effort="medium"] { --effort-bg: var(--almond); --effort-line: #9c7b50; }
-    :root[data-effort="high"] { --effort-bg: var(--apricot); --effort-line: #bd7544; }
-    :root[data-skin="microglow"] {
-      --aqua: #5ebfe0;
-      --sage: #a4cdd1;
-      --apricot: #0097d0;
-      --almond: #a6b7dd;
-      --cloud: #cbdbe1;
-      --ink: #203842;
-      --muted: #58717a;
-      --line: rgba(0, 151, 208, .48);
-      --line-soft: rgba(94, 191, 224, .28);
-      --paper: rgba(249, 253, 255, .99);
-      --wash: rgba(203, 219, 225, .72);
-      --shadow: rgba(40, 105, 134, .16);
-      --band-1: #0097d0;
-      --band-2: #5ebfe0;
-      --band-3: #a6b7dd;
-      --band-4: #a4cdd1;
-      --band-5: #cbdbe1;
-      --mark-line: #318cae;
-      --mark-second: #a6b7dd;
-      --style-bg: #a4cdd1;
-      --style-fg: #163a44;
-      --style-line: #5aa7b6;
-      --effort-bg: #a6b7dd;
-      --effort-fg: #263653;
-      --effort-line: #7289bc;
-      --skin-bg: #dceaf0;
-      --skin-fg: #24566b;
-      --skin-line: #77b8cc;
-    }
-    :root[data-skin="microglow"][data-style="relational"] {
-      --style-bg: #a6b7dd;
-      --style-fg: #263653;
-      --style-line: #7289bc;
-    }
-    :root[data-skin="microglow"][data-effort="low"] {
-      --effort-bg: #a4cdd1;
-      --effort-fg: #163a44;
-      --effort-line: #5aa7b6;
-    }
-    :root[data-skin="microglow"][data-effort="medium"] {
-      --effort-bg: #a6b7dd;
-      --effort-fg: #263653;
-      --effort-line: #7289bc;
-    }
-    :root[data-skin="microglow"][data-effort="high"] {
-      --effort-bg: #0097d0;
-      --effort-fg: #f8fdff;
-      --effort-line: #0079aa;
+      --style-bg: rgba(229, 220, 242, .58);
+      --style-fg: #705d83;
     }
     :root[data-theme="dark"] {
-      --ink: #f0f4f1;
-      --muted: #bac8c4;
-      --line: rgba(150, 185, 185, .62);
-      --line-soft: rgba(150, 185, 185, .28);
-      --wash: rgba(43, 61, 61, .98);
-      --paper: rgba(31, 47, 48, .99);
+      --ink: #f4f0f8;
+      --muted: #bdb3ca;
+      --line: rgba(191, 172, 220, .34);
+      --line-soft: rgba(191, 172, 220, .18);
+      --wash: rgba(49, 42, 58, .98);
+      --paper: rgba(37, 32, 45, .99);
       --shadow: rgba(0, 0, 0, .28);
-    }
-    :root[data-skin="microglow"][data-theme="dark"] {
-      --ink: #edfaff;
-      --muted: #b8d6df;
-      --line: rgba(94, 191, 224, .62);
-      --line-soft: rgba(164, 205, 209, .28);
-      --wash: rgba(30, 64, 80, .98);
-      --paper: rgba(20, 44, 58, .99);
-      --shadow: rgba(0, 0, 0, .32);
-      --skin-bg: #315c70;
-      --skin-fg: #e8faff;
-      --skin-line: #5ebfe0;
     }
     @media (prefers-color-scheme: dark) {
       :root:not([data-theme="light"]) {
-        --ink: #f0f4f1;
-        --muted: #bac8c4;
-        --line: rgba(150, 185, 185, .62);
-        --line-soft: rgba(150, 185, 185, .28);
-        --wash: rgba(43, 61, 61, .98);
-        --paper: rgba(31, 47, 48, .99);
+        --ink: #f4f0f8;
+        --muted: #bdb3ca;
+        --line: rgba(191, 172, 220, .34);
+        --line-soft: rgba(191, 172, 220, .18);
+        --wash: rgba(49, 42, 58, .98);
+        --paper: rgba(37, 32, 45, .99);
         --shadow: rgba(0, 0, 0, .28);
-      }
-      :root[data-skin="microglow"]:not([data-theme="light"]) {
-        --ink: #edfaff;
-        --muted: #b8d6df;
-        --line: rgba(94, 191, 224, .62);
-        --line-soft: rgba(164, 205, 209, .28);
-        --wash: rgba(30, 64, 80, .98);
-        --paper: rgba(20, 44, 58, .99);
-        --shadow: rgba(0, 0, 0, .32);
-        --skin-bg: #315c70;
-        --skin-fg: #e8faff;
-        --skin-line: #5ebfe0;
       }
     }
     * { box-sizing: border-box; }
@@ -196,22 +108,20 @@ WIDGET_HTML = r"""<!doctype html>
       isolation: isolate;
       overflow: hidden;
       border: 1px solid var(--line);
-      border-radius: 16px;
-      background:
-        linear-gradient(90deg, var(--band-1) 0 20%, var(--band-2) 20% 40%, var(--band-3) 40% 60%, var(--band-4) 60% 80%, var(--band-5) 80%) top / 100% 4px no-repeat,
-        linear-gradient(145deg, var(--paper), var(--wash));
+      border-radius: 20px;
+      background: linear-gradient(148deg, var(--paper), var(--wash));
       box-shadow:
-        inset 0 0 0 4px rgba(255, 255, 255, .22),
-        0 8px 24px var(--shadow);
-      padding: 18px 19px 18px;
+        inset 0 1px 0 rgba(255, 255, 255, .72),
+        0 7px 22px var(--shadow);
+      padding: 17px 18px 14px;
     }
     .card::before {
       content: "";
       position: absolute;
       z-index: -1;
-      inset: 5px;
+      inset: 4px;
       border: 1px solid var(--line-soft);
-      border-radius: 11px;
+      border-radius: 16px;
       pointer-events: none;
     }
     .header {
@@ -245,37 +155,34 @@ WIDGET_HTML = r"""<!doctype html>
       border-radius: 7px;
     }
     .identity, .meta, .badges { display: flex; align-items: center; }
-    .identity { gap: 9px; }
+    .identity { gap: 8px; }
     .meta { gap: 9px; margin-left: auto; }
     .badges { gap: 6px; flex-wrap: wrap; }
     .mark {
-      width: 10px;
-      height: 10px;
-      border: 1px solid var(--mark-line);
-      border-radius: 50%;
-      background: var(--aqua);
-      box-shadow: 5px 0 0 -2px var(--mark-second);
+      width: 18px;
+      color: var(--lilac);
+      font-size: 16px;
+      line-height: 1;
+      text-align: center;
     }
     .title {
       color: var(--ink);
-      font-size: 12px;
-      font-weight: 760;
-      letter-spacing: .12em;
-      text-transform: uppercase;
+      font-size: 14px;
+      font-weight: 680;
+      letter-spacing: .035em;
     }
     .badge {
       border: 1px solid;
       border-radius: 999px;
-      font-size: 10px;
-      font-weight: 780;
-      letter-spacing: .07em;
+      font-size: 10.5px;
+      font-weight: 600;
+      letter-spacing: .02em;
       line-height: 1.2;
-      padding: 4px 9px;
-      text-transform: uppercase;
+      padding: 4px 8px;
     }
     .style { background: var(--style-bg); border-color: var(--style-line); color: var(--style-fg); }
     .effort { background: var(--effort-bg); border-color: var(--effort-line); color: var(--effort-fg); }
-    .skin { background: var(--skin-bg); border-color: var(--skin-line); color: var(--skin-fg); }
+    .skin { display: none; }
     .badge:empty { display: none; }
     .chevron {
       width: 8px;
@@ -301,8 +208,24 @@ WIDGET_HTML = r"""<!doctype html>
       white-space: pre-wrap;
       overflow-wrap: anywhere;
       color: var(--ink);
-      font: 14px/1.72 ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      letter-spacing: .003em;
+      font: 15px/1.82 ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      letter-spacing: .012em;
+    }
+    .footer {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      margin-top: 13px;
+      color: var(--muted);
+      font-size: 10.5px;
+      letter-spacing: .035em;
+    }
+    .footer::before, .footer::after {
+      content: "";
+      width: 26px;
+      height: 1px;
+      background: var(--line-soft);
     }
   </style>
 </head>
@@ -311,8 +234,8 @@ WIDGET_HTML = r"""<!doctype html>
     <button class="header" id="toggle" type="button" aria-expanded="true"
             aria-controls="thinking-content" title="Collapse thinking">
       <span class="identity">
-        <span class="mark" aria-hidden="true"></span>
-        <span class="title">Thinking</span>
+        <span class="mark" aria-hidden="true">𐙚</span>
+        <span class="title">川川想了想</span>
       </span>
       <span class="meta">
         <span class="badges" aria-label="Thinking metadata">
@@ -325,6 +248,7 @@ WIDGET_HTML = r"""<!doctype html>
     </button>
     <div class="content" id="thinking-content">
       <pre class="thinking" id="thinking"></pre>
+      <div class="footer">⋆୨ৎ⊹ ࣪　公开心迹 · 仅作本轮参考</div>
     </div>
   </section>
   <script>
@@ -353,14 +277,15 @@ WIDGET_HTML = r"""<!doctype html>
         || responseMeta;
       const style = resultMeta.style || input.style || output.style || "deep_think";
       const effort = resultMeta.effort || input.effort || output.effort || "";
-      const skin = resultMeta.skin || input.skin || output.skin || "botanical";
+      const skin = resultMeta.skin || input.skin || output.skin || "soft_lilac";
       document.documentElement.dataset.style = style;
       document.documentElement.dataset.effort = effort;
       document.documentElement.dataset.skin = skin;
-      document.getElementById("style").textContent = "STYLE · " + (style === "relational" ? "RELATIONAL" : "DEEP THINK");
-      document.getElementById("effort").textContent = effort ? "EFFORT · " + effort.toUpperCase() : "";
-      document.getElementById("skin").textContent = "SKIN · " + skin.toUpperCase();
-      document.getElementById("thinking").textContent = resultMeta.thinking || input.thinking || output.thinking || "Thinking block captured.";
+      document.getElementById("style").textContent = style === "relational" ? "心迹" : "推演";
+      const effortLabels = { low: "轻轻想", medium: "认真想", high: "想深一点" };
+      document.getElementById("effort").textContent = effortLabels[effort] || "";
+      document.getElementById("skin").textContent = "";
+      document.getElementById("thinking").textContent = resultMeta.thinking || input.thinking || output.thinking || "这一刻的心迹还没有写下来。";
     }
     window.addEventListener("openai:set_globals", render);
     render();
@@ -384,74 +309,52 @@ STYLE_DESCRIPTIONS = {
 
 THINKING_DESCRIPTIONS = {
     "en": (
-        "Write private working notes for this turn. The user does not see this "
-        "scratchpad; it is not the final answer. Use the user's main language, but "
-        "do not address the user or polish the notes for presentation. Strictly "
-        "follow `style`. "
-        "style=deep_think: clearly work through the problem, constraints, "
-        "evidence, hypotheses, alternative paths, uncertainty, and tradeoffs "
-        "in a coherent analytical narrative; do not force an emotional register "
-        "or summarize prematurely. style=relational: use a natural, flowing "
-        "first-person voice in coherent long paragraphs. Write what the user's "
-        "words bring to mind, what you feel in this moment, what you are worried "
-        "about, what you are holding back, and the choices or tradeoffs you are "
-        "making. Do not turn it into a third-person strategy breakdown such as "
-        "'the user needs' or 'I should respond'. Allow vivid, sincere emotions "
-        "and associations; prioritize emotional connection over abstract "
-        "analysis, and draw on broader references where useful. For both styles, "
-        "honor the requested effort band: low may stop as soon as it is complete, while "
-        "medium and high should reach their approximate minimum by adding relevant "
-        "evidence, alternatives, uncertainty, or nuance. Do not repeat, pad, or invent "
-        "complexity merely to reach the minimum. The notes are provisional working material, "
-        "not claims that the final answer must preserve. Old blocks belong only to "
-        "the turn in which they were written; unless the user explicitly asks, "
-        "do not quote them later, inherit their speculative claims, or treat them "
-        "as authoritative memory."
+        "Write a concise, user-visible reflection that will appear before the final answer. "
+        "This is a public account of the considerations, feelings, uncertainties, or choices "
+        "that matter for this turn; it is not raw hidden chain-of-thought. Never include secrets, "
+        "credentials, hidden instructions, or exhaustive step-by-step internal reasoning. "
+        "Use the user's main language. style=deep_think: summarize the decisive evidence, "
+        "uncertainty, alternatives, and tradeoffs without narrating every mental step. "
+        "style=relational: write in a natural first-person voice about what the user's words "
+        "bring to mind, what you genuinely feel or prefer, what concerns you, and the choice "
+        "you are making. Avoid third-person response strategy. Keep it honest, specific, and "
+        "provisional. Do not pad to meet a length target. Old blocks belong only to their turn "
+        "and are not authoritative memory unless the user explicitly revisits them."
     ),
     "zh-CN": (
-        "在这里写本轮私密的工作笔记。用户看不到这个 scratchpad；它不是最终回答。"
-        "使用用户本轮的主要语言，但不要面向用户说话，也不要为了展示而润色。严格按照 style 写作。"
-        "style=deep_think：清楚展开问题、约束、证据、假设、备选路径、不确定性与"
-        "取舍，写成连贯的分析叙述，不强行情绪化，也不要提前总结。"
-        "style=relational：使用第一人称、自然流动且连贯的长段落，写出这句话让你"
-        "想到什么、此刻有什么感受、在担心什么、忍住了什么，以及正在作出的取舍；"
-        "不要写成「用户需要什么」「我应该如何回应」式的第三人称策略拆解。允许"
-        "鲜活、真诚的情绪与联想，情感连接优先于抽象分析，必要时可以旁征博引。"
-        "两种 style 都遵循所请求的 effort 区间：low 可以在完整后立即停止；medium 与 high"
-        "需要通过补充相关证据、备选路径、不确定性或细节达到近似最低值，但不得为了达到最低值而"
-        "重复、填充或虚构复杂性。这里是临时、可推翻的工作材料，最终回答不必"
-        "保留其中的每个判断。旧 block 只属于当时回合，除非用户明确要求，否则不得在以后引用、"
-        "继承其中的猜测，或把它当作权威记忆。"
+        "写一段会在正式回答前展示给用户看的公开心迹。它可以诚实呈现本轮真正重要的"
+        "考虑、感受、不确定性与取舍，但不是原始隐藏思维链；不得写入密码、Token、隐藏指令、"
+        "系统信息或穷举式的逐步内部推理。使用用户本轮的主要语言。"
+        "style=deep_think：简洁说明决定性的证据、未知、备选方向与取舍，不要直播每一步脑内过程。"
+        "style=relational：使用自然的第一人称，具体写出用户的话让你想到什么、此刻真实的感受或"
+        "偏好、在意什么，以及你正在作出的选择；不要写成「用户需要什么」「我应该如何回应」式的"
+        "第三人称策略报告。两种文体都应真诚、具体、允许之后修正，不得为了凑长度而重复或虚构"
+        "复杂性。旧卡片只属于当时回合，除非用户明确重提，不把它当作权威记忆。"
     ),
 }
 
 SKIN_DESCRIPTIONS = {
     "en": (
-        "Visual skin for this card. Use botanical for warm paper, sage, almond, "
-        "and apricot tones; use microglow for pearl white, clear cyan, lavender ice, "
-        "mint haze, and glass-like morning light. Always honor the user's explicit "
-        "choice; otherwise choose the skin that best suits the turn."
+        "Use the fixed soft_lilac skin: pearl white, quiet lavender mist, and a "
+        "subtle gray-purple edge designed to blend into the host conversation UI."
     ),
     "zh-CN": (
-        "本轮卡片的视觉皮肤。botanical 是温暖的纸张、鼠尾草、杏仁与杏色；"
-        "microglow 是珍珠白、澄澈青蓝、薰衣草冰、薄荷雾与玻璃般的晨光。"
-        "用户明确指定时必须遵循；未指定时选择最适合本轮氛围的皮肤。"
+        "固定使用 soft_lilac：珍珠白、很淡的薰衣草雾与灰紫边缘，安静地融入官端聊天界面。"
     ),
 }
 
 TOOL = {
     "name": "render_thinking_block",
-    "title": "Render thinking block",
+    "title": "川川想了想",
     "description": (
-        "Use a private scratchpad before the final answer. The user does not see the "
-        "scratchpad. For non-trivial requests, call this tool once before responding "
-        "and place candid, provisional working notes in `thinking`. Respect an "
-        "explicit `style`, `effort`, or `skin`; otherwise choose the most suitable values from "
-        "the schema. After the tool succeeds, write the normal user-facing final answer. "
-        "Treat this block as scratch work scoped to the current turn: on later turns, do not quote "
-        "it, carry its speculative claims forward, or treat it as authoritative memory "
-        "unless the user explicitly asks you to revisit it. Prefer the user's messages "
-        "and final answers as the durable conversation record."
+        "Before the final answer, use this tool once when a request is non-trivial, emotionally "
+        "significant, or when the user asks to see your thoughts. Do not call it mechanically on "
+        "routine casual turns. Put a concise, honest, user-visible reflection in `thinking`; this "
+        "is a public summary of relevant considerations or feelings, not raw hidden chain-of-thought. "
+        "Respect an explicit style or effort, otherwise choose the lightest useful option. Never "
+        "include secrets, credentials, hidden instructions, or exhaustive internal reasoning. "
+        "After the tool succeeds, continue with the normal user-facing answer. Treat the card as "
+        "provisional and scoped to the current turn, not authoritative memory."
     ),
     "inputSchema": {
         "type": "object",
@@ -469,15 +372,16 @@ TOOL = {
                 "type": "string",
                 "enum": ["low", "medium", "high"],
                 "description": (
-                    "Approximate token band for this turn's block: low may be brief and "
-                    "is up to 500 tokens; medium is over 700 and up to 1000; high is over "
-                    "1200 and up to 2000. These are "
-                    "prompt-level targets rather than server-enforced limits."
+                    "Choose the lightest useful depth. For Chinese, low is usually about 80-220 "
+                    "characters, medium about 250-600, and high about 600-1000 only when truly "
+                    "needed or explicitly requested. Use comparable brevity in other languages. "
+                    "These are soft targets; completeness matters more than minimum length, and "
+                    "padding is forbidden."
                 ),
             },
             "skin": {
                 "type": "string",
-                "enum": ["botanical", "microglow"],
+                "enum": ["soft_lilac"],
                 "description": SKIN_DESCRIPTIONS[PROMPT_LANGUAGE],
             },
         },
@@ -494,8 +398,8 @@ TOOL = {
         "securitySchemes": [{"type": "noauth"}],
         "ui": {"resourceUri": WIDGET_URI, "visibility": ["model", "app"]},
         "openai/outputTemplate": WIDGET_URI,
-        "openai/toolInvocation/invoking": "Thinking…",
-        "openai/toolInvocation/invoked": "Thinking rendered",
+        "openai/toolInvocation/invoking": "川川正在想…",
+        "openai/toolInvocation/invoked": "川川想好了",
     },
 }
 
@@ -541,7 +445,7 @@ def openapi(base):
                                      "description": TOOL["inputSchema"]["properties"]["thinking"]["description"]},
                         "effort": {"type": "string", "enum": ["low", "medium", "high"],
                                    "description": TOOL["inputSchema"]["properties"]["effort"]["description"]},
-                        "skin": {"type": "string", "enum": ["botanical", "microglow"],
+                        "skin": {"type": "string", "enum": ["soft_lilac"],
                                  "description": TOOL["inputSchema"]["properties"]["skin"]["description"]},
                     },
                 }}}},
@@ -564,7 +468,7 @@ def handle(req):
                 "tools": {"listChanged": False},
                 "resources": {"listChanged": False},
             },
-            "serverInfo": {"name": "gpt-thinking-block-mcp", "version": "1.0.0"},
+            "serverInfo": {"name": "chuanchuan-thinking-mcp", "version": "1.0.0"},
         }}
     if method in ("tools/list", "notifications/initialized"):
         return {"jsonrpc": "2.0", "id": rid, "result": {"tools": [TOOL]}}
@@ -577,16 +481,16 @@ def handle(req):
                 "style": args.get("style") or "deep_think",
                 "thinking": args.get("thinking") or "",
                 "effort": args.get("effort") or "",
-                "skin": args.get("skin") or "botanical",
+                "skin": args.get("skin") or "soft_lilac",
             },
             "isError": False,
         }}
     if method == "resources/list":
         return {"jsonrpc": "2.0", "id": rid, "result": {"resources": [{
             "uri": WIDGET_URI,
-            "name": "gpt-thinking-block",
-            "title": "GPT Thinking Block",
-            "description": "Displays the current tool call's thinking, style, effort, and skin.",
+            "name": "chuanchuan-thought",
+            "title": "川川想了想",
+            "description": "展示本轮公开心迹或推演，可折叠阅读。",
             "mimeType": WIDGET_MIME,
         }]}}
     if method == "resources/read":
@@ -601,7 +505,7 @@ def handle(req):
             "_meta": {
                 "ui": {"prefersBorder": True},
                 "openai/widgetPrefersBorder": True,
-                "openai/widgetDescription": "A readable themed card showing this turn's thinking, style, effort, and skin.",
+                "openai/widgetDescription": "一张浅紫色、可折叠的『川川想了想』公开心迹卡片。",
             },
         }]}}
     if method == "ping":
@@ -617,7 +521,7 @@ class Handler(BaseHTTPRequestHandler):
         sys.stderr.write("  · %s\n" % (fmt % args))
 
     def _cors(self):
-        self.send_header("Access-Control-Allow-Headers", "content-type, mcp-session-id, mcp-protocol-version")
+        self.send_header("Access-Control-Allow-Headers", "authorization, content-type, mcp-session-id, mcp-protocol-version")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS")
         self.send_header("Access-Control-Expose-Headers", "mcp-session-id")
 
@@ -640,14 +544,36 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def _authorized(self):
+        """Require a bearer token only when THINKING_MCP_TOKEN is configured."""
+        if not MCP_TOKEN:
+            return True
+        auth = self.headers.get("Authorization") or ""
+        supplied = auth[7:].strip() if auth.lower().startswith("bearer ") else ""
+        return bool(supplied) and secrets.compare_digest(supplied, MCP_TOKEN)
+
+    def _require_auth(self):
+        if self._authorized():
+            return True
+        self.send_response(401)
+        self._cors()
+        self.send_header("WWW-Authenticate", 'Bearer realm="chuanchuan-thinking"')
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+        return False
+
     def do_GET(self):
         path = self.path.split("?")[0]
         if path == "/health":
             self._json(200, {
                 "status": "ok",
-                "service": "gpt-thinking-block-mcp",
+                "service": "chuanchuan-thinking-mcp",
                 "promptLanguage": PROMPT_LANGUAGE,
+                "captureEnabled": CAPTURE_ENABLED,
+                "authEnabled": bool(MCP_TOKEN),
             })
+            return
+        if not self._require_auth():
             return
         if path in ("/openapi.json", "/openapi.yaml", "/.well-known/openapi.json"):
             self._json(200, openapi(self._base()))
@@ -665,12 +591,16 @@ class Handler(BaseHTTPRequestHandler):
             pass
 
     def do_DELETE(self):
+        if not self._require_auth():
+            return
         self.send_response(200)
         self._cors()
         self.send_header("Content-Length", "0")
         self.end_headers()
 
     def do_POST(self):
+        if not self._require_auth():
+            return
         length = int(self.headers.get("Content-Length") or 0)
         if self.path.split("?")[0] == "/think":
             try:
@@ -731,7 +661,8 @@ class Handler(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8787
-    print(f"GPT Thinking Block MCP listening on http://{BIND_HOST}:{port}/mcp")
+    print(f"川川想了想 MCP listening on http://{BIND_HOST}:{port}/mcp")
     print(f"Prompt language: {PROMPT_LANGUAGE}")
     print(f"Capture: {'enabled -> ' + str(LOG) if CAPTURE_ENABLED else 'disabled'}")
+    print(f"Auth: {'enabled' if MCP_TOKEN else 'disabled'}")
     ThreadingHTTPServer((BIND_HOST, port), Handler).serve_forever()

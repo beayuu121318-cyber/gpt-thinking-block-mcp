@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: chuanchuan-thinking-mcp
+    runtime: python
+    plan: free
+    buildCommand: echo ok
+    startCommand: python server.py $PORT
+    envVars:
+      - key: MCP_BIND
+        value: 0.0.0.0
+      - key: THINKING_PROMPT_LANGUAGE
+        value: zh-CN
+      - key: CAPTURE_ENABLED
+        value: "0"
+      - key: THINKING_MCP_TOKEN
+        generateValue: true
