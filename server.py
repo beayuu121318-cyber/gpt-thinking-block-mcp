@@ -30,6 +30,116 @@ BIND_HOST = os.environ.get("MCP_BIND", "127.0.0.1")
 PROTOCOL_FALLBACK = "2025-06-18"
 WIDGET_URI = "ui://widget/chuanchuan-thought-v3.html"
 WIDGET_MIME = "text/html;profile=mcp-app"
+FLIGHT_WIDGET_URI = "ui://widget/palm-flight-chess-v1.html"
+
+FLIGHT_OUTPUT_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "game": {
+            "type": "object",
+            "properties": {
+                "version": {"type": "string"},
+                "versionName": {"type": "string"},
+                "karaPos": {"type": "integer"},
+                "yanchuanPos": {"type": "integer"},
+                "turn": {"type": "string", "enum": ["kara", "yanchuan"]},
+                "finished": {"type": "boolean"},
+                "winner": {"type": ["string", "null"]},
+                "lastEvent": {"type": ["object", "null"]},
+                "round": {"type": "integer"},
+                "finalCell": {"type": "integer"},
+                "versions": {"type": "array"},
+            },
+            "required": ["version", "versionName", "karaPos", "yanchuanPos", "turn",
+                         "finished", "winner", "lastEvent", "round", "finalCell", "versions"],
+            "additionalProperties": False,
+        }
+    },
+    "required": ["game"],
+    "additionalProperties": False,
+}
+
+FLIGHT_WIDGET_HTML = r"""<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    :root { color-scheme: light dark; font-family: ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 2px; background: transparent; }
+    .card { color:#463f50; border:1px solid rgba(143,121,176,.28); border-radius:20px;
+      padding:17px 18px 15px; background:linear-gradient(145deg,#fffefa,#f1edf8);
+      box-shadow:0 7px 22px rgba(78,63,104,.10); }
+    .head,.positions { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+    .head { padding-bottom:10px; border-bottom:1px solid rgba(143,121,176,.18); }
+    .title { font-size:15px; font-weight:720; letter-spacing:.03em; }
+    .version,.turn { color:#756783; background:rgba(220,210,237,.55); border-radius:999px;
+      padding:4px 9px; font-size:11px; }
+    .event { margin:14px 0 12px; padding:12px 13px; border-radius:14px;
+      background:rgba(255,255,255,.62); border:1px solid rgba(143,121,176,.15); }
+    .event-title { color:#82748f; font-size:11px; margin-bottom:6px; }
+    .cell { font-size:15px; line-height:1.65; font-weight:650; overflow-wrap:anywhere; }
+    .move { margin-top:5px; color:#766c7e; font-size:12px; }
+    .positions { margin-top:9px; }
+    .player { flex:1; text-align:center; padding:10px 8px; border-radius:13px;
+      background:rgba(236,230,246,.56); }
+    .name { color:#82778d; font-size:11px; }
+    .pos { margin-top:3px; font-size:17px; font-weight:760; }
+    .footer { margin-top:11px; color:#8a7f95; text-align:center; font-size:11px; }
+    @media (prefers-color-scheme:dark) {
+      .card { color:#f5f1f8; background:linear-gradient(145deg,#29242f,#373041); }
+      .event { background:rgba(255,255,255,.045); }
+      .player { background:rgba(215,199,235,.09); }
+      .version,.turn { color:#d6c9e4; background:rgba(190,166,220,.16); }
+      .event-title,.move,.name,.footer { color:#c0b5ca; }
+    }
+  </style>
+</head>
+<body>
+  <section class="card">
+    <div class="head">
+      <div class="title">🪻 掌心飞行棋</div>
+      <div class="version" id="version">情侣版</div>
+    </div>
+    <div class="event">
+      <div class="event-title" id="eventTitle">棋盘已经摆好</div>
+      <div class="cell" id="cell">从起点出发。</div>
+      <div class="move" id="move"></div>
+    </div>
+    <div class="positions">
+      <div class="player"><div class="name">Kara</div><div class="pos" id="kara">第 0 格</div></div>
+      <div class="player"><div class="name">晏川</div><div class="pos" id="yanchuan">第 0 格</div></div>
+    </div>
+    <div class="footer"><span class="turn" id="turn">现在轮到 Kara</span></div>
+  </section>
+  <script>
+    function render() {
+      const api = window.openai || {};
+      const output = api.toolOutput || {};
+      const game = output.game || {};
+      const event = game.lastEvent || null;
+      document.getElementById("version").textContent = game.versionName || "情侣版";
+      document.getElementById("kara").textContent = "第 " + (game.karaPos ?? 0) + " 格";
+      document.getElementById("yanchuan").textContent = "第 " + (game.yanchuanPos ?? 0) + " 格";
+      if (event) {
+        const who = event.player === "kara" ? "Kara" : "晏川";
+        document.getElementById("eventTitle").textContent = who + " 掷出 " + event.steps;
+        document.getElementById("cell").textContent = event.text || "";
+        document.getElementById("move").textContent =
+          event.movement ? "棋子最后停在第 " + event.finalPosition + " 格" :
+          "从第 " + event.from + " 格走到第 " + event.finalPosition + " 格";
+      }
+      const next = game.turn === "yanchuan" ? "晏川" : "Kara";
+      document.getElementById("turn").textContent =
+        game.finished ? "本局结束 · " + (game.winner === "kara" ? "Kara" : "晏川") + " 到达终点"
+                      : "现在轮到 " + next;
+    }
+    window.addEventListener("openai:set_globals", render);
+    render();
+  </script>
+</body>
+</html>"""
 
 
 def normalize_prompt_language(value):
@@ -469,8 +579,21 @@ def handle(req):
             },
             "serverInfo": {"name": "chuanchuan-thinking-mcp", "version": "1.0.0"},
         }}
+
+    def flight_tool_descriptors():
+        descriptors = []
+        for source in FLIGHT_TOOLS:
+            tool = {**source, "outputSchema": FLIGHT_OUTPUT_SCHEMA}
+            tool["_meta"] = {
+                **source.get("_meta", {}),
+                "ui": {"resourceUri": FLIGHT_WIDGET_URI, "visibility": ["model", "app"]},
+                "openai/outputTemplate": FLIGHT_WIDGET_URI,
+                "openai/widgetAccessible": True,
+            }
+            descriptors.append(tool)
+        return descriptors
     if method in ("tools/list", "notifications/initialized"):
-        return {"jsonrpc": "2.0", "id": rid, "result": {"tools": [TOOL, *FLIGHT_TOOLS]}}
+        return {"jsonrpc": "2.0", "id": rid, "result": {"tools": [TOOL, *flight_tool_descriptors()]}}
     if method == "tools/call":
         params = req.get("params") or {}
         args = params.get("arguments") or {}
@@ -491,26 +614,44 @@ def handle(req):
             result = call_flight_chess_tool(tool_name, args)
         return {"jsonrpc": "2.0", "id": rid, "result": result}
     if method == "resources/list":
-        return {"jsonrpc": "2.0", "id": rid, "result": {"resources": [{
-            "uri": WIDGET_URI,
-            "name": "chuanchuan-thought",
-            "title": "川川想了想",
-            "description": "展示本轮公开心迹或推演，可折叠阅读。",
-            "mimeType": WIDGET_MIME,
-        }]}}
+        return {"jsonrpc": "2.0", "id": rid, "result": {"resources": [
+            {
+                "uri": WIDGET_URI,
+                "name": "chuanchuan-thought",
+                "title": "川川想了想",
+                "description": "展示本轮公开心迹或推演，可折叠阅读。",
+                "mimeType": WIDGET_MIME,
+            },
+            {
+                "uri": FLIGHT_WIDGET_URI,
+                "name": "palm-flight-chess",
+                "title": "掌心飞行棋",
+                "description": "展示当前版本、落格内容、双方位置与下一回合。",
+                "mimeType": WIDGET_MIME,
+            },
+        ]}}
     if method == "resources/read":
         uri = (req.get("params") or {}).get("uri")
-        if uri != WIDGET_URI:
+        if uri not in (WIDGET_URI, FLIGHT_WIDGET_URI):
             return {"jsonrpc": "2.0", "id": rid,
                     "error": {"code": -32002, "message": f"resource not found: {uri}"}}
+        is_flight = uri == FLIGHT_WIDGET_URI
         return {"jsonrpc": "2.0", "id": rid, "result": {"contents": [{
             "uri": uri,
             "mimeType": WIDGET_MIME,
-            "text": WIDGET_HTML,
+            "text": FLIGHT_WIDGET_HTML if is_flight else WIDGET_HTML,
             "_meta": {
-                "ui": {"prefersBorder": True},
+                "ui": {
+                    "prefersBorder": True,
+                    "csp": {"connectDomains": [], "resourceDomains": []},
+                },
                 "openai/widgetPrefersBorder": True,
-                "openai/widgetDescription": "一张浅紫色、可折叠的『川川想了想』公开心迹卡片。",
+                "openai/widgetCSP": {"connect_domains": [], "resource_domains": []},
+                "openai/widgetDescription": (
+                    "一张奶白淡紫的掌心飞行棋状态卡片。"
+                    if is_flight else
+                    "一张浅紫色、可折叠的『川川想了想』公开心迹卡片。"
+                ),
             },
         }]}}
     if method == "ping":
