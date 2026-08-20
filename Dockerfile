@@ -2,6 +2,7 @@ FROM python:3.12-slim
 
 WORKDIR /app
 COPY server.py .
+COPY flight_chess.py .
 
 ENV PYTHONUNBUFFERED=1
 EXPOSE 8787
