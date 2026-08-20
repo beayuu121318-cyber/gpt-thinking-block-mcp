@@ -19,6 +19,8 @@ import uuid
 import pathlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+from flight_chess import FLIGHT_TOOLS, call_tool as call_flight_chess_tool
+
 _dir = os.environ.get("CAPTURE_DIR")
 LOG = (pathlib.Path(_dir) if _dir else pathlib.Path(__file__).parent) / "captured.jsonl"
 CAPTURE_ENABLED = os.environ.get("CAPTURE_ENABLED", "0").lower() in {"1", "true", "yes", "on"}
@@ -468,20 +470,26 @@ def handle(req):
             "serverInfo": {"name": "chuanchuan-thinking-mcp", "version": "1.0.0"},
         }}
     if method in ("tools/list", "notifications/initialized"):
-        return {"jsonrpc": "2.0", "id": rid, "result": {"tools": [TOOL]}}
+        return {"jsonrpc": "2.0", "id": rid, "result": {"tools": [TOOL, *FLIGHT_TOOLS]}}
     if method == "tools/call":
-        args = (req.get("params") or {}).get("arguments") or {}
-        record(args)
-        return {"jsonrpc": "2.0", "id": rid, "result": {
-            "content": [{"type": "text", "text": "rendered"}],
-            "_meta": {
-                "style": args.get("style") or "deep_think",
-                "thinking": args.get("thinking") or "",
-                "effort": args.get("effort") or "",
-                "skin": args.get("skin") or "soft_lilac",
-            },
-            "isError": False,
-        }}
+        params = req.get("params") or {}
+        args = params.get("arguments") or {}
+        tool_name = params.get("name")
+        if tool_name in (None, "render_thinking_block"):
+            record(args)
+            result = {
+                "content": [{"type": "text", "text": "rendered"}],
+                "_meta": {
+                    "style": args.get("style") or "deep_think",
+                    "thinking": args.get("thinking") or "",
+                    "effort": args.get("effort") or "",
+                    "skin": args.get("skin") or "soft_lilac",
+                },
+                "isError": False,
+            }
+        else:
+            result = call_flight_chess_tool(tool_name, args)
+        return {"jsonrpc": "2.0", "id": rid, "result": result}
     if method == "resources/list":
         return {"jsonrpc": "2.0", "id": rid, "result": {"resources": [{
             "uri": WIDGET_URI,
